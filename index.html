@@ -190,7 +190,7 @@ function vLogin(){
   return '<div class="pad col" style="padding-top:48px;gap:16px">'+
   '<div class="small" style="letter-spacing:.3em;color:var(--gold)">FAMILY CINEMA</div>'+
   '<h1 class="serif" style="font-size:30px">映画ランキング</h1>'+
-  '<label class="lbl" for="pw">家族の合言葉</label><input id="pw" class="input" type="password" autocomplete="current-password" value="'+esc(S.pass)+'">'+
+  '<label class="lbl" for="pw">家族の合言葉</label><input id="pw" class="input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="'+esc(S.pass)+'"><p class="small muted" style="margin:-6px 0 0">日本語でも英数字でも入力できます。</p>'+
   '<div class="lbl">使う人</div><div class="row" style="flex-wrap:wrap">'+
   ['son','papa','family'].map(function(w){return '<button class="chip '+(S.who===w?'on':'')+'" data-act="who" data-v="'+w+'">'+esc(whoLabel(w))+'</button>'}).join('')+'</div>'+
   '<p class="small muted" style="margin:0">「'+esc(name())+'」は自分の点数と感想、「パパ」はパパの点数と感想を書けます。「家族」は見る・写真を足す・気持ちを付けることができます。</p>'+
