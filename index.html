@@ -81,6 +81,9 @@ input[type=range]{width:100%;accent-color:var(--wine)}
 .modal{position:fixed;inset:0;background:rgba(20,15,10,.7);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px}
 .modal .inner{background:#fff;border-radius:16px;padding:14px;max-width:440px;width:100%;max-height:90vh;overflow:auto}
 .sr{position:absolute;left:-9999px}
+.rpm{width:52px;height:40px;border-radius:10px;border:1.5px solid var(--wine);background:#fff;color:var(--wine);font-weight:700;font-size:13px;padding:0}
+.rval{width:46px;text-align:center;font-size:18px;color:var(--wine)}
+select.input{-webkit-appearance:none;appearance:none;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%236e6152' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 14px center;padding-right:36px}
 html,body{overflow-x:hidden;max-width:100%}
 #app{overflow-x:hidden}
 .input{max-width:100%;min-width:0;display:block}
@@ -110,7 +113,11 @@ input[type=date]::-webkit-calendar-picker-indicator{margin-left:auto}
 'use strict';
 /* ↓ Apps Script の「ウェブアプリのURL」（…/exec で終わるもの） */
 var API_URL='https://script.google.com/macros/s/AKfycbyxd8GRSPbpwOQDH21jAVOG4IKTnl4k_MB7iSlemHov_dNrbSiI12lsDdrKpVGw8x2Qhg/exec';
-var AXES=['ストーリー','映像','音楽','キャラ','ワクワク'];
+var AXES=['ストーリー','映像','音楽','キャラ','ワクワク','笑い','感動','もう一度観たい'];
+var THEATERS=['ユナイテッド・シネマ PARCO CITY 浦添','シネマライカム','ミハマ7プレックス','サザンプレックス','シネマプラザハウス1954','シネマQ','シネマパレット'];
+function r1(v){return Math.round(Number(v)*10)/10}
+function normRadar(a){if(!a||!a.length)return null;var xs=a.map(Number).filter(function(x){return !isNaN(x)});if(!xs.length)return null;var av=xs.reduce(function(p,c){return p+c},0)/xs.length;return AXES.map(function(_,i){var v=Number(a[i]);return r1(isNaN(v)||a[i]===''||a[i]==null?av:Math.min(10,Math.max(1,v)))})}
+function avgOf(a){var t=a.reduce(function(p,c){return p+Math.round(c*10)},0);return Math.round(t/a.length)/10}
 var TAGS=['こわかった','かっこいい','笑った','泣いた','また観たい','びっくり','ドキドキ','感動した'];
 var PLACES=['映画館','家','配信','その他'];
 var TIERS=[{t:'S',c:'#f07c7c',min:9.5,label:'9.5以上'},{t:'A',c:'#f5b97a',min:9.0,label:'9.0〜'},{t:'B',c:'#f2e66a',min:8.0,label:'8.0〜'},{t:'C',c:'#bfe87a',min:7.0,label:'7.0〜'},{t:'D',c:'#86bdf2',min:6.0,label:'6.0〜'},{t:'E',c:'#b48cf0',min:5.0,label:'5.0〜'},{t:'F',c:'#ee86e3',min:-1,label:'5.0未満'}];
@@ -171,15 +178,16 @@ function posterEl(m,w,h,label){
 function meter(n){var s='<span class="meter" role="img" aria-label="10点中'+f1(n)+'">';for(var i=0;i<10;i++)s+='<i class="'+(n!=null&&i+1<=n?'f':'')+'"></i>';return s+'</span>'}
 function papaLine(m){return '<span class="small muted">パパ '+(m.papaScore!=null?meter(m.papaScore)+' '+f1(m.papaScore):'未採点')+'</span>'}
 function radarSvg(size,son,papa,labels){
-  var c=size/2,pad=labels?36:4,r=c-pad;
-  function pt(i,v){var a=(-90+72*i)*Math.PI/180;return[c+r*v/10*Math.cos(a),c+r*v/10*Math.sin(a)]}
+  son=normRadar(son);papa=normRadar(papa);
+  var n=AXES.length,c=size/2,pad=labels?40:4,r=c-pad;
+  function pt(i,v){var a=(-90+360/n*i)*Math.PI/180;return[c+r*v/10*Math.cos(a),c+r*v/10*Math.sin(a)]}
   function poly(vals){return vals.map(function(v,i){var p=pt(i,v);return p[0].toFixed(1)+','+p[1].toFixed(1)}).join(' ')}
   var s='<svg width="'+size+'" height="'+size+'" viewBox="0 0 '+size+' '+size+'" role="img" aria-label="バランスシート" style="display:block;flex-shrink:0;overflow:visible">';
-  [2.5,5,7.5,10].forEach(function(l){s+='<polygon points="'+poly([l,l,l,l,l])+'" fill="none" stroke="#eadfca"/>'});
-  for(var i=0;i<5;i++){var p=pt(i,10);s+='<line x1="'+c+'" y1="'+c+'" x2="'+p[0].toFixed(1)+'" y2="'+p[1].toFixed(1)+'" stroke="#eadfca"/>'}
+  [2.5,5,7.5,10].forEach(function(l){s+='<polygon points="'+poly(AXES.map(function(){return l}))+'" fill="none" stroke="#eadfca"/>'});
+  for(var i=0;i<n;i++){var p=pt(i,10);s+='<line x1="'+c+'" y1="'+c+'" x2="'+p[0].toFixed(1)+'" y2="'+p[1].toFixed(1)+'" stroke="#eadfca"/>'}
   if(papa)s+='<polygon points="'+poly(papa)+'" fill="none" stroke="#b8862a" stroke-width="2.5" stroke-dasharray="5 4" stroke-linejoin="round"/>';
   if(son)s+='<polygon points="'+poly(son)+'" fill="#9c2a3a" fill-opacity=".22" stroke="#9c2a3a" stroke-width="3" stroke-linejoin="round"/>';
-  if(labels)AXES.forEach(function(t,i){var p=pt(i,11.8);var an=Math.abs(p[0]-c)<8?'middle':(p[0]>c?'start':'end');s+='<text x="'+p[0].toFixed(1)+'" y="'+(p[1]+4).toFixed(1)+'" font-size="10" fill="#6e6152" text-anchor="'+an+'">'+t+'</text>'});
+  if(labels)AXES.forEach(function(t,i){var p=pt(i,12);var an=Math.abs(p[0]-c)<8?'middle':(p[0]>c?'start':'end');s+='<text x="'+p[0].toFixed(1)+'" y="'+(p[1]+4).toFixed(1)+'" font-size="'+(size<200?8.5:10)+'" fill="#6e6152" text-anchor="'+an+'">'+t+'</text>'});
   return s+'</svg>';
 }
 function legend(){return '<div class="row small muted" style="gap:14px"><span class="row" style="gap:6px"><span style="width:16px;height:4px;background:var(--wine);border-radius:2px"></span>'+esc(name())+'</span><span class="row" style="gap:6px"><span style="width:16px;border-top:3px dashed var(--gold)"></span>パパ</span></div>'}
@@ -266,11 +274,19 @@ function vWant(){
   });
   return h+'</div>';
 }
+function theaterPicker(f){
+  var other=f.theaterOther||(f.theater&&THEATERS.indexOf(f.theater)<0);
+  var h='<label class="lbl" for="vf-sel">映画館</label><select id="vf-sel" class="input"><option value="">選んでください</option>'+
+    THEATERS.map(function(t){return '<option value="'+esc(t)+'"'+(!other&&f.theater===t?' selected':'')+'>'+esc(t)+'</option>'}).join('')+
+    '<option value="__other"'+(other?' selected':'')+'>その他（手で入力する）</option></select>';
+  if(other)h+='<input id="vf-th" class="input" placeholder="映画館の名前" value="'+esc(f.theater||'')+'">';
+  return h;
+}
 function viewingForm(act,id){
   var f=S.wantForm||{};
   return '<div class="col" style="margin-top:10px;gap:8px"><label class="lbl" for="vf-date">観た日</label><input id="vf-date" class="input" type="date" value="'+esc(f.date||today())+'">'+
     '<div class="lbl">観た場所</div><div class="row" style="flex-wrap:wrap;gap:6px">'+PLACES.map(function(p){return '<button class="chip '+((f.place||'映画館')===p?'on':'')+'" data-act="vfPlace" data-v="'+p+'">'+p+'</button>'}).join('')+'</div>'+
-    ((f.place||'映画館')==='映画館'?'<label class="lbl" for="vf-th">映画館の名前</label><input id="vf-th" class="input" placeholder="例）シネマQ" value="'+esc(f.theater||'')+'">':'')+
+    ((f.place||'映画館')==='映画館'?theaterPicker(f):'')+
     '<div class="row"><button class="btn ghost" style="flex:1" data-act="vfCancel">やめる</button><button class="btn" style="flex:2" data-act="'+act+'" data-id="'+(id||'')+'">保存する</button></div></div>';
 }
 
@@ -317,10 +333,9 @@ function vDetail(){
     '<h1 class="serif" style="font-size:24px">'+esc(m.title)+' <span class="small muted" style="font-weight:400">'+esc(m.year)+'</span></h1></div>'+
     '<div style="text-align:right;flex-shrink:0" class="small">'+esc(name())+' '+(m.sonScore!=null?'<b style="font-size:26px;color:var(--wine)">'+f1(m.sonScore)+'</b>/10':'<b style="color:var(--wine)">未採点</b>')+'<br>'+papaLine(m)+'</div></div>'+
     (age!=null?'<div class="small" style="color:var(--gold);font-weight:700">'+esc(name())+'が'+age+'歳のときに観た映画</div>':'')+
-    '<div class="tabs">'+[['kansou','感想・点数'],['photos','写真 '+ph.length],['balance','バランス'],['log','記録']].map(function(t){return '<button class="'+(S.tab===t[0]?'on':'')+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div>';
+    '<div class="tabs">'+[['kansou','点数・感想'],['photos','写真 '+ph.length],['log','記録']].map(function(t){return '<button class="'+(S.tab===t[0]?'on':'')+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div>';
   if(S.tab==='kansou')h+=tabKansou(m);
   else if(S.tab==='photos')h+=tabPhotos(m,ph);
-  else if(S.tab==='balance')h+=tabBalance(m);
   else h+=tabLog(m,vs);
   return h+'</div>';
 }
@@ -332,20 +347,26 @@ function mySide(){return S.who==='son'?'son':S.who==='papa'?'papa':null}
 function draftFor(m){
   if(!S.draft||S.draft.id!==m.id){
     var side=mySide();
-    var sv=side?m[side+'Score']:null,rv=side?m[side+'Radar']:null;
-    S.draft={id:m.id,score:sv!=null?sv:null,scoreTouched:false,comment:side?(m[side+'Comment']||''):'',radar:(rv||[5,5,5,5,5]).slice(),radarTouched:!!rv};
+    var sv=side?m[side+'Score']:null,raw=side?m[side+'Radar']:null;
+    var rv=Array.isArray(raw)&&raw.length===AXES.length?normRadar(raw):null;
+    var base=rv||AXES.map(function(){return sv!=null?r1(sv):7.0});
+    S.draft={id:m.id,comment:side?(m[side+'Comment']||''):'',radar:base.slice(),radarTouched:!!rv};
   }
   return S.draft;
 }
 function tabKansou(m){
   var side=mySide(),d=draftFor(m),h='';
-  h+='<b style="font-size:13px">観たときの気持ち</b><div class="row" style="flex-wrap:wrap;gap:6px;margin-top:-4px">'+TAGS.map(function(t){var on=(m.tags||[]).indexOf(t)>=0;return '<button class="chip '+(on?'on':'')+'" aria-pressed="'+on+'" data-act="tag" data-v="'+esc(t)+'">'+esc(t)+'</button>'}).join('')+'</div>';
+  var mine=d.radarTouched?d.radar:null;
+  var sonR=side==='son'?(mine||m.sonRadar):m.sonRadar,papaR=side==='papa'?(mine||m.papaRadar):m.papaRadar;
+  var who=side==='son'?name():side==='papa'?'パパ':name();
+  var shown=side?(d.radarTouched?avgOf(d.radar):(m[side+'Score'])):m.sonScore;
+  h+='<div class="card row" style="padding:8px 10px;gap:6px">'+radarSvg(186,sonR,papaR,true)+
+    '<div style="flex:1;text-align:center;min-width:0"><div class="small muted">'+esc(who)+'の点数</div><div class="bignum" id="bn" style="font-size:'+(shown!=null?'44px':'22px;padding:10px 0')+'">'+(shown!=null?f1(shown):'未採点')+'</div><div class="small muted">8項目の平均</div><div style="margin-top:8px;display:flex;justify-content:center">'+legend()+'</div></div></div>';
   if(side){
-    var who=side==='son'?name():'パパ';
+    h+='<div class="lbl">'+esc(who)+'の評価（10点満点・0.1きざみ）</div><div style="margin-top:-6px">'+AXES.map(function(a,i){
+      return '<div class="row" style="padding:7px 0;border-bottom:1px solid #f0e6d2;gap:8px"><span style="flex:1;font-size:14px">'+a+'</span><button class="rpm" data-act="rpm" data-i="'+i+'" data-d="-0.1" aria-label="'+a+'を0.1下げる">−0.1</button><b class="rval" id="rv'+i+'">'+f1(d.radar[i])+'</b><button class="rpm" data-act="rpm" data-i="'+i+'" data-d="0.1" aria-label="'+a+'を0.1上げる">＋0.1</button></div>';
+    }).join('')+'</div>'+(d.radarTouched?'':'<p class="small muted" style="margin:0">まだ評価していません。±ボタンで付けると、平均がそのまま点数になります。</p>');
     h+='<label class="lbl" for="cm">'+esc(who)+'の感想</label><textarea id="cm" class="input" rows="4" style="margin-top:-6px" placeholder="どんなところがよかった？">'+esc(d.comment)+'</textarea>'+
-      '<div class="row" style="justify-content:space-between"><span class="lbl">'+esc(who)+'の点数</span><span class="small muted">0.1きざみ</span></div>'+
-      '<div class="scorebox"><button class="pm" data-act="pm" data-d="-0.1" aria-label="0.1下げる">−0.1</button><div style="flex:1;text-align:center"><span class="bignum" id="bn">'+f1(d.score)+'</span><span class="small muted"> / 10</span></div><button class="pm" data-act="pm" data-d="0.1" aria-label="0.1上げる">＋0.1</button></div>'+
-      '<input type="range" id="sc" min="1" max="10" step="0.1" value="'+(d.score!=null?d.score:7)+'" aria-label="点数">'+(d.score==null?'<p class="small muted" style="margin:-4px 0 0">まだ点数がありません。スライダーか±ボタンで付けてね。</p>':'')+
       '<button class="btn block" data-act="saveK">保存する</button>';
   }
   var others=side==='son'?[['papa','パパ']]:side==='papa'?[['son',name()]]:[['son',name()],['papa','パパ']];
@@ -359,18 +380,6 @@ function tabPhotos(m,ph){
   var h='<div class="grid3">'+ph.map(function(p){return '<div class="ph">'+photoImg(p)+'<button class="x" data-act="delPhoto" data-id="'+p.id+'" aria-label="この写真を消す">×</button></div>'}).join('')+
   '<button class="ph" data-act="addPhoto" style="border:1.5px dashed var(--gold);background:#fffaf0;color:var(--wine);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:700;font-size:12px">'+CAM+'追加</button></div>';
   return h+'<p class="small muted" style="margin:0">映画館の前、ポスター、半券、ポップコーンなど。いちばん古い写真が上に大きく出ます。</p>';
-}
-function tabBalance(m){
-  var side=mySide(),d=draftFor(m);
-  var mine=d.radarTouched?d.radar:null;
-  var son=side==='son'?mine:m.sonRadar,papa=side==='papa'?mine:m.papaRadar;
-  var h='<div class="card col" style="align-items:center;padding:10px;gap:6px">'+radarSvg(250,son,papa,true)+legend()+'</div>';
-  if(side){
-    h+='<div class="lbl">'+esc(side==='son'?name():'パパ')+'の評価（10段階）</div>';
-    AXES.forEach(function(a,i){h+='<div class="row"><span style="width:76px;font-size:13px">'+a+'</span><input type="range" min="1" max="10" step="1" value="'+d.radar[i]+'" data-radar="'+i+'" aria-label="'+a+'" style="flex:1"><b style="width:24px;text-align:right" id="rv'+i+'">'+d.radar[i]+'</b></div>'});
-    h+=(d.radarTouched?'':'<p class="small muted" style="margin:0">まだ付けていません。動かすとグラフに出ます。</p>')+'<button class="btn block" data-act="saveR">保存する</button>';
-  }else h+='<p class="small muted" style="margin:0">評価を付けられるのは'+esc(name())+'とパパです。</p>';
-  return h;
 }
 function tabLog(m,vs){
   var h='';
@@ -396,7 +405,8 @@ function agreement(list){
 }
 function avgRadar(list,key){
   var xs=list.map(function(m){return m[key]}).filter(Boolean);if(!xs.length)return null;
-  return [0,1,2,3,4].map(function(i){return xs.reduce(function(s,r){return s+Number(r[i])},0)/xs.length});
+  xs=xs.map(normRadar).filter(Boolean);if(!xs.length)return null;
+  return AXES.map(function(_,i){return xs.reduce(function(s,r){return s+r[i]},0)/xs.length});
 }
 function vStats(){
   var years={};S.viewings.forEach(function(v){years[v.date.slice(0,4)]=1});years[String(new Date().getFullYear())]=1;
@@ -456,6 +466,7 @@ function afterRender(){
   Array.prototype.forEach.call(document.querySelectorAll('[data-radar]'),function(r){r.addEventListener('input',function(){var i=+r.getAttribute('data-radar');S.draft.radar[i]=+r.value;S.draft.radarTouched=true;document.getElementById('rv'+i).textContent=r.value})});
   Array.prototype.forEach.call(document.querySelectorAll('[data-radar]'),function(r){r.addEventListener('change',function(){keepDraft();rerender()})});
   var cm=document.getElementById('cm');if(cm)cm.addEventListener('input',function(){S.draft.comment=cm.value});
+  var vs=document.getElementById('vf-sel');if(vs)vs.addEventListener('change',function(){keepVF();rerender();var t=document.getElementById('vf-th');if(t&&vs.value==='__other')t.focus()});
   var q=document.getElementById('q');if(q)q.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();doSearch()}});
 }
 function pumpPhotos(){
@@ -469,7 +480,8 @@ function pumpPhotos(){
   }
 }
 function keepDraft(){var cm=document.getElementById('cm');if(cm&&S.draft)S.draft.comment=cm.value}
-function keepVF(){var f=S.wantForm;if(!f)return;var d=document.getElementById('vf-date'),t=document.getElementById('vf-th');if(d)f.date=d.value;if(t)f.theater=t.value}
+function keepVF(){var f=S.wantForm;if(!f)return;var d=document.getElementById('vf-date'),t=document.getElementById('vf-th'),sel=document.getElementById('vf-sel');if(d)f.date=d.value;
+  if(sel){if(sel.value==='__other'){f.theaterOther=true;f.theater=t?t.value:(THEATERS.indexOf(f.theater)>=0?'':f.theater||'')}else{f.theaterOther=false;f.theater=sel.value}}else if(t)f.theater=t.value}
 
 /* ---------- actions ---------- */
 function doSearch(){
@@ -561,13 +573,12 @@ document.addEventListener('click',function(e){
     var m=movie(S.detailId),tags=(m.tags||[]).slice(),k=tags.indexOf(v);if(k>=0)tags.splice(k,1);else tags.push(v);m.tags=tags;keepDraft();rerender();
     saveMovie({tags:tags}).catch(fail);return;
   }
-  if(a==='pm'){var d=S.draft;d.score=Math.min(10,Math.max(1,Math.round(((d.score!=null?d.score:7)+(d.score!=null?Number(b.getAttribute('data-d')):0))*10)/10));d.scoreTouched=true;document.getElementById('bn').textContent=f1(d.score);document.getElementById('sc').value=d.score;return}
+  if(a==='rpm'){var dd=S.draft,ri=+b.getAttribute('data-i');keepDraft();dd.radar[ri]=Math.min(10,Math.max(1,r1(dd.radar[ri]+Number(b.getAttribute('data-d')))));dd.radarTouched=true;rerender();return}
   if(a==='saveK'){
-    keepDraft();var side=mySide(),f2={};if(S.draft.scoreTouched&&S.draft.score!=null)f2[side+'Score']=S.draft.score;f2[side+'Comment']=S.draft.comment;
+    keepDraft();var side=mySide(),f2={};if(S.draft.radarTouched){f2[side+'Radar']=S.draft.radar;f2[side+'Score']=avgOf(S.draft.radar)}f2[side+'Comment']=S.draft.comment;
     b.disabled=true;saveMovie(f2,'保存しました').then(function(){rerender()}).catch(fail);return;
   }
-  if(a==='saveR'){var side2=mySide(),f3={};f3[side2+'Radar']=S.draft.radar;b.disabled=true;saveMovie(f3,'保存しました').then(function(){rerender()}).catch(fail);return}
-  if(a==='addPhoto'){picker.click();return}
+    if(a==='addPhoto'){picker.click();return}
   if(a==='delPhoto'){if(!confirm('この写真を消しますか？'))return;S.photos=S.photos.filter(function(x){return x.id!==id});rerender();call('deletePhoto',{id:id}).catch(function(e){fail(e);load()});return}
   if(a==='delMovie'){
     var mm=movie(S.detailId);if(!confirm('「'+mm.title+'」を消しますか？写真や記録も消えます。'))return;

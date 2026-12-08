@@ -341,7 +341,7 @@ function normField_(k, v) {
   }
   if (k === 'sonRadar' || k === 'papaRadar') {
     if (!Array.isArray(v) || !v.length) return '';
-    return JSON.stringify([0, 1, 2, 3, 4].map(function (i) { var n = Math.round(Number(v[i])); return isNaN(n) ? 5 : Math.min(10, Math.max(1, n)); }));
+    return JSON.stringify([0, 1, 2, 3, 4, 5, 6, 7].map(function (i) { var n = Math.round(Number(v[i]) * 10) / 10; return isNaN(n) ? 7 : Math.min(10, Math.max(1, n)); }));
   }
   if (k === 'tags') return JSON.stringify((Array.isArray(v) ? v : []).slice(0, 20).map(function (t) { return clip_(t, 20); }));
   if (k === 'status') return v === '観たい' ? '観たい' : '観た';
