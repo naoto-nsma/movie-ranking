@@ -59,10 +59,16 @@ label.lbl{font-size:13px;font-weight:700;color:var(--wine)}
 .tabs button{flex:1;border:0;background:none;padding:11px 0;font-size:13px;font-weight:700;color:var(--sub);border-bottom:3px solid transparent;min-height:44px}
 .tabs button.on{color:var(--ink);border-bottom-color:var(--wine)}
 .hero{position:relative;height:280px;overflow:hidden;background:#3a2c22}
-.carousel{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;height:280px;scrollbar-width:none}
+.carousel{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;height:100%;scrollbar-width:none}
 .carousel::-webkit-scrollbar{display:none}
-.carousel .slide{flex:0 0 100%;scroll-snap-align:start;position:relative;background:#e9cfa3}
-.carousel img{width:100%;height:100%;object-fit:cover;display:block}
+.carousel .slide{flex:0 0 100%;scroll-snap-align:start;position:relative;background:#2a211b;overflow:hidden;border:0;padding:0;cursor:zoom-in}
+.slide .bgblur{position:absolute;inset:-40px;background-size:cover;background-position:center;filter:blur(24px) brightness(.8)}
+.slide img.fit{position:relative;width:100%;height:100%;object-fit:contain;display:block}
+.viewer{position:fixed;inset:0;z-index:70;background:rgba(10,8,6,.95);display:flex;flex-direction:column}
+.viewer .vbar{display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;color:#fff}
+.viewer .vimg{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;touch-action:pinch-zoom pan-x pan-y}
+.viewer .vimg img{max-width:100%;max-height:100%;object-fit:contain}
+.viewer button{min-width:44px;min-height:44px;border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:999px;font-size:20px}
 .overbtn{position:absolute;top:10px;z-index:3;min-height:40px;border-radius:999px;border:0;background:rgba(255,255,255,.92);color:var(--wine);font-weight:700;font-size:13px;padding:0 14px;display:inline-flex;align-items:center;gap:6px}
 .icon{width:44px;height:44px;padding:0;justify-content:center}
 .counter{position:absolute;left:14px;bottom:14px;font-size:12px;background:rgba(255,255,255,.88);padding:3px 10px;border-radius:999px;z-index:2}
@@ -126,7 +132,7 @@ var LS={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}
 var S={pass:'',token:LS.get('mr_token')||'',who:LS.get('mr_who')||'',settings:{childName:'寧維',birthday:''},movies:[],viewings:[],photos:[],
   view:'rank',detailId:null,tab:'kansou',reorder:false,photoCache:{},search:{q:'',results:null,busy:false,pick:null},
   draft:null,statsYear:null,wantForm:null,busy:false};
-LS.del('mr_pass');S.ready=!!(S.token&&S.who);S.photoQueue=[];S.photoActive=0;S.rankMode='list';S.photoLoading={};S.prevView='rank';S.loadError=false;
+LS.del('mr_pass');S.ready=!!(S.token&&S.who);S.photoDims={};S.carIdx=0;S.photoQueue=[];S.photoActive=0;S.rankMode='list';S.photoLoading={};S.prevView='rank';S.loadError=false;
 var app=document.getElementById('app');
 var picker=document.getElementById('filepick');
 
@@ -319,10 +325,11 @@ function vDetail(){
   var back='<button class="overbtn" style="left:14px" data-act="back">‹ 戻る</button>';
   var cam='<button class="overbtn icon" style="right:14px" data-act="addPhoto" aria-label="写真を追加">'+CAM+'</button>';
   if(ph.length){
-    top='<div class="hero">'+back+cam+'<div class="carousel" id="car">'+ph.map(function(p){return '<div class="slide">'+photoImg(p)+'</div>'}).join('')+'</div><span class="counter" id="carc">'+esc(ph[0].caption||'写真')+'（1/'+ph.length+'）</span></div>';
+    var dm=S.photoDims[ph[0].fileId],hh=dm&&dm.h>dm.w*1.05?440:300;
+    top='<div class="hero" style="height:'+hh+'px">'+back+cam+'<div class="carousel" id="car">'+ph.map(function(p,i){return '<button class="slide" data-act="view" data-i="'+i+'" aria-label="写真を大きく見る">'+slideImg(p)+'</button>'}).join('')+'</div><span class="counter" id="carc">'+esc(ph[0].caption||'写真')+'（1/'+ph.length+'）</span></div>';
   }else if(m.poster){
-    top='<div class="hero">'+back+cam+'<div style="position:absolute;inset:-30px;background:url(\''+url(m.poster)+'\') center/cover;filter:blur(22px);opacity:.6"></div>'+
-      '<div style="position:absolute;left:0;right:0;top:30px;display:flex;justify-content:center"><div class="poster" style="width:140px;height:200px;box-shadow:0 10px 24px rgba(0,0,0,.35)"><img src="'+url(m.poster)+'" alt="'+esc(m.title)+'のポスター" referrerpolicy="no-referrer"></div></div>'+
+    top='<div class="hero" style="height:440px" data-act="viewPoster">'+back+cam+'<div style="position:absolute;inset:-30px;background:url(\''+url(m.poster)+'\') center/cover;filter:blur(22px);opacity:.6"></div>'+
+      '<div style="position:absolute;left:0;right:0;top:30px;display:flex;justify-content:center"><div class="poster" style="width:250px;height:360px;box-shadow:0 10px 24px rgba(0,0,0,.35);background:transparent"><img style="object-fit:contain" src="'+url(m.poster)+'" alt="'+esc(m.title)+'のポスター" referrerpolicy="no-referrer"></div></div>'+
       '<button class="overbtn" style="top:auto;bottom:12px;left:50%;transform:translateX(-50%);white-space:nowrap" data-act="addPhoto">'+CAM+'映画館の写真を追加</button></div>';
   }else{
     top='<div class="hero" style="background:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px">'+back+'<div class="serif" style="font-size:40px;font-weight:800;color:#c9a46a;padding:0 20px;text-align:center">'+esc(m.title)+'</div><button class="btn dash" data-act="addPhoto">'+CAM+'写真を追加する</button></div>';
@@ -338,6 +345,28 @@ function vDetail(){
   else if(S.tab==='photos')h+=tabPhotos(m,ph);
   else h+=tabLog(m,vs);
   return h+'</div>';
+}
+function toObjUrl(d){
+  if(!/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(d))return null;
+  try{var i=d.indexOf(','),mime=d.slice(5,d.indexOf(';')),bin=atob(d.slice(i+1)),u=new Uint8Array(bin.length);for(var k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);return URL.createObjectURL(new Blob([u],{type:mime}))}catch(e){return null}
+}
+function slideImg(p){
+  var src=S.photoCache[p.fileId];
+  return src?'<div class="bgblur" style="background-image:url(\''+src+'\')"></div><img class="fit" src="'+src+'" alt="'+esc(p.caption||'映画の写真')+'">':'<div data-photo="'+esc(p.fileId)+'" style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#e9cfa3;font-size:12px">読み込み中…</div>';
+}
+function openViewer(list,i){
+  var v=document.createElement('div');v.className='viewer';v.setAttribute('role','dialog');v.setAttribute('aria-label','写真を大きく見る');
+  function show(){v.innerHTML='<div class="vbar"><span style="font-size:13px">'+(list.length>1?(i+1)+' / '+list.length:'')+'</span><button data-v="close" aria-label="閉じる">×</button></div><div class="vimg"><img src="'+list[i]+'" alt=""></div>'+
+    (list.length>1?'<div style="display:flex;justify-content:space-between;padding:10px 16px calc(env(safe-area-inset-bottom) + 12px)"><button data-v="prev" aria-label="前の写真">‹</button><button data-v="next" aria-label="次の写真">›</button></div>':'<div style="height:calc(env(safe-area-inset-bottom) + 16px)"></div>')}
+  show();
+  var prevOv=document.body.style.overflow;document.body.style.overflow='hidden';
+  function close(){v.remove();document.body.style.overflow=prevOv;document.removeEventListener('keydown',onKey)}
+  function onKey(e){if(e.key==='Escape')close();else if(list.length>1&&(e.key==='ArrowRight'||e.key==='ArrowLeft')){i=(i+(e.key==='ArrowRight'?1:-1)+list.length)%list.length;show()}}
+  document.addEventListener('keydown',onKey);
+  v.addEventListener('click',function(e){var b=e.target.closest('button');if(!b){if(e.target.classList.contains('vimg'))close();return}var k=b.getAttribute('data-v');if(k==='close')close();else{i=(i+(k==='next'?1:-1)+list.length)%list.length;show()}});
+  var sy=null,multi=false;v.addEventListener('touchstart',function(e){if(e.touches.length>1)multi=true;else if(!multi)sy=e.touches[0].clientY},{passive:true});
+  v.addEventListener('touchend',function(e){if(e.touches.length===0){if(!multi&&sy!=null&&e.changedTouches[0].clientY-sy>120&&(!window.visualViewport||window.visualViewport.scale<=1.01))close();sy=null;multi=false}},{passive:true});
+  document.body.appendChild(v);var cb=v.querySelector('[data-v=close]');if(cb)cb.focus();
 }
 function photoImg(p){
   var src=S.photoCache[p.fileId];
@@ -377,7 +406,7 @@ function tabKansou(m){
   return h;
 }
 function tabPhotos(m,ph){
-  var h='<div class="grid3">'+ph.map(function(p){return '<div class="ph">'+photoImg(p)+'<button class="x" data-act="delPhoto" data-id="'+p.id+'" aria-label="この写真を消す">×</button></div>'}).join('')+
+  var h='<div class="grid3">'+ph.map(function(p,i){return '<div class="ph" data-act="view" data-i="'+i+'" style="cursor:zoom-in">'+photoImg(p)+'<button class="x" data-act="delPhoto" data-id="'+p.id+'" aria-label="この写真を消す">×</button></div>'}).join('')+
   '<button class="ph" data-act="addPhoto" style="border:1.5px dashed var(--gold);background:#fffaf0;color:var(--wine);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-weight:700;font-size:12px">'+CAM+'追加</button></div>';
   return h+'<p class="small muted" style="margin:0">映画館の前、ポスター、半券、ポップコーンなど。いちばん古い写真が上に大きく出ます。</p>';
 }
@@ -452,10 +481,13 @@ function render(){
 }
 function rerender(){S._keepScroll=true;render()}
 function afterRender(){
+  if(S.view==='detail'){photosOf(S.detailId).forEach(function(p){var src=S.photoCache[p.fileId];if(src&&!S.photoDims[p.fileId]){S.photoDims[p.fileId]={w:1,h:1,pending:true};var im=new Image();im.onload=function(){S.photoDims[p.fileId]={w:im.naturalWidth,h:im.naturalHeight};refreshPhotos()};im.src=src}})}
   var car=document.getElementById('car');
+  if(car){var nph=photosOf(S.detailId).length;if(S.carIdx>=nph)S.carIdx=Math.max(0,nph-1)}
+  if(car&&S.carIdx){car.scrollLeft=S.carIdx*car.clientWidth;var cc0=document.getElementById('carc'),ph0=photosOf(S.detailId);if(cc0&&ph0[S.carIdx])cc0.textContent=(ph0[S.carIdx].caption||'写真')+'（'+(S.carIdx+1)+'/'+ph0.length+'）'}
   if(car){
     var ph=photosOf(S.detailId);
-    car.addEventListener('scroll',function(){var i=Math.round(car.scrollLeft/car.clientWidth);var c=document.getElementById('carc');if(c&&ph[i])c.textContent=(ph[i].caption||'写真')+'（'+(i+1)+'/'+ph.length+'）'},{passive:true});
+    car.addEventListener('scroll',function(){var i=Math.round(car.scrollLeft/car.clientWidth);S.carIdx=i;var c=document.getElementById('carc');if(c&&ph[i])c.textContent=(ph[i].caption||'写真')+'（'+(i+1)+'/'+ph.length+'）'},{passive:true});
   }
   Array.prototype.forEach.call(document.querySelectorAll('[data-photo]'),function(el){
     var id=el.getAttribute('data-photo');if(S.photoCache[id]||S.photoLoading[id])return;S.photoLoading[id]=true;S.photoQueue.push(id);
@@ -469,11 +501,17 @@ function afterRender(){
   var vs=document.getElementById('vf-sel');if(vs)vs.addEventListener('change',function(){keepVF();rerender();var t=document.getElementById('vf-th');if(t&&vs.value==='__other')t.focus()});
   var q=document.getElementById('q');if(q)q.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();doSearch()}});
 }
+function typing(){var a=document.activeElement;return a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&a.type!=='range'))}
+function refreshPhotos(){
+  if(S.view!=='detail')return;
+  if(typing()){Array.prototype.forEach.call(document.querySelectorAll('[data-photo]'),function(n){var id=n.getAttribute('data-photo'),src=S.photoCache[id];if(!src)return;var im=document.createElement('img');im.src=src;im.alt='映画の写真';im.className=n.closest('.slide')?'fit':'';n.replaceWith(im)});return}
+  var car=document.getElementById('car');if(car)S.carIdx=Math.round(car.scrollLeft/Math.max(1,car.clientWidth));rerender();
+}
 function pumpPhotos(){
   while(S.photoActive<3&&S.photoQueue.length){
     (function(id){
       S.photoActive++;
-      call('getPhoto',{fileId:id}).then(function(src){S.photoCache[id]=src;Array.prototype.forEach.call(document.querySelectorAll('[data-photo="'+id+'"]'),function(n){var im=document.createElement('img');im.src=src;im.alt='映画の写真';n.replaceWith(im)})})
+      call('getPhoto',{fileId:id}).then(function(raw){var src=toObjUrl(raw);if(!src)throw new Error('bad');S.photoCache[id]=src;return new Promise(function(ok){var im=new Image();im.onload=function(){S.photoDims[id]={w:im.naturalWidth,h:im.naturalHeight};ok()};im.onerror=function(){ok()};im.src=src})}).then(function(){refreshPhotos()})
       .catch(function(){Array.prototype.forEach.call(document.querySelectorAll('[data-photo="'+id+'"]'),function(n){n.textContent='読み込めませんでした'})})
       .then(function(){delete S.photoLoading[id];S.photoActive--;pumpPhotos()});
     })(S.photoQueue.shift());
@@ -496,7 +534,7 @@ function load(){
 function saveMovie(fields,msg){
   return call('updateMovie',{id:S.detailId,fields:fields}).then(function(m){replaceMovie(m);if(msg)toast(msg);return m});
 }
-function openDetail(id){if(S.view!=='detail')S.prevView=S.view==='add'?'rank':S.view;S.reorder=false;S.detailId=id;S.view='detail';S.tab='kansou';S.draft=null;S.wantForm=null;render()}
+function openDetail(id){S.carIdx=0;if(S.view!=='detail')S.prevView=S.view==='add'?'rank':S.view;S.reorder=false;S.detailId=id;S.view='detail';S.tab='kansou';S.draft=null;S.wantForm=null;render()}
 function resizeFile(file){
   return new Promise(function(res,rej){
     var fr=new FileReader();
@@ -507,7 +545,7 @@ function resizeFile(file){
 picker.addEventListener('change',function(){
   var files=Array.prototype.slice.call(picker.files||[]);picker.value='';if(!files.length||!S.detailId)return;
   var mid=S.detailId,n=0;toast('写真を保存しています…');
-  files.reduce(function(p,f){return p.then(function(){return resizeFile(f).then(function(data){return call('uploadPhoto',{movieId:mid,data:data,by:whoLabel(S.who),caption:''}).then(function(row){S.photoCache[row.fileId]=data;S.photos.push(row);n++})})})},Promise.resolve())
+  files.reduce(function(p,f){return p.then(function(){return resizeFile(f).then(function(data){return call('uploadPhoto',{movieId:mid,data:data,by:whoLabel(S.who),caption:''}).then(function(row){S.photoCache[row.fileId]=toObjUrl(data)||data;S.photos.push(row);n++})})})},Promise.resolve())
   .then(function(){toast(n+'枚保存しました');rerender()}).catch(fail);
 });
 function drawCard(best,y){
@@ -578,7 +616,9 @@ document.addEventListener('click',function(e){
     keepDraft();var side=mySide(),f2={};if(S.draft.radarTouched){f2[side+'Radar']=S.draft.radar;f2[side+'Score']=avgOf(S.draft.radar)}f2[side+'Comment']=S.draft.comment;
     b.disabled=true;saveMovie(f2,'保存しました').then(function(){rerender()}).catch(fail);return;
   }
-    if(a==='addPhoto'){picker.click();return}
+    if(a==='view'){var all=photosOf(S.detailId),ti=+b.getAttribute('data-i'),lst=[],start=0;all.forEach(function(p,k){var u=S.photoCache[p.fileId];if(!u)return;if(k===ti)start=lst.length;lst.push(u)});if(lst.length&&S.photoCache[(all[ti]||{}).fileId])openViewer(lst,start);return}
+  if(a==='viewPoster'){if(e.target.closest('button'))return;var mv=movie(S.detailId);if(mv&&mv.poster)openViewer([url(mv.poster).replace(/&amp;/g,'&')],0);return}
+  if(a==='addPhoto'){picker.click();return}
   if(a==='delPhoto'){if(!confirm('この写真を消しますか？'))return;S.photos=S.photos.filter(function(x){return x.id!==id});rerender();call('deletePhoto',{id:id}).catch(function(e){fail(e);load()});return}
   if(a==='delMovie'){
     var mm=movie(S.detailId);if(!confirm('「'+mm.title+'」を消しますか？写真や記録も消えます。'))return;
