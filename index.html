@@ -416,7 +416,7 @@ function tabKansou(m){
   if(side){
     h+='<div class="lbl">'+esc(who)+'の評価（10点満点・0.1きざみ）</div><div style="margin-top:-6px">'+AXES.map(function(a,i){
       return '<div class="row" style="padding:7px 0;border-bottom:1px solid #f0e6d2;gap:8px"><span style="flex:1;font-size:14px">'+a+'</span><button class="rpm" data-act="rpm" data-i="'+i+'" data-d="-0.1" aria-label="'+a+'を0.1下げる">−0.1</button><b class="rval" id="rv'+i+'">'+f1(d.radar[i])+'</b><button class="rpm" data-act="rpm" data-i="'+i+'" data-d="0.1" aria-label="'+a+'を0.1上げる">＋0.1</button></div>';
-    }).join('')+'</div>'+(d.radarTouched?'':'<p class="small muted" style="margin:0">まだ評価していません。±ボタンで付けると、平均がそのまま点数になります。</p>');
+    }).join('')+'</div>'+(d.radarTouched?'':'<p class="small muted" style="margin:0">±ボタンで評価して「保存する」を押すと、8項目の平均が点数になります。</p>');
     h+='<label class="lbl" for="cm">'+esc(who)+'の感想</label><textarea id="cm" class="input" rows="4" style="margin-top:-6px" placeholder="どんなところがよかった？">'+esc(d.comment)+'</textarea>'+
       '<button class="btn block" data-act="saveK">保存する</button>';
   }
@@ -635,7 +635,7 @@ document.addEventListener('click',function(e){
   }
   if(a==='rpm'){var dd=S.draft,ri=+b.getAttribute('data-i');keepDraft();dd.radar[ri]=Math.min(10,Math.max(1,r1(dd.radar[ri]+Number(b.getAttribute('data-d')))));dd.radarTouched=true;rerender();return}
   if(a==='saveK'){
-    keepDraft();var side=mySide(),f2={};if(S.draft.radarTouched){f2[side+'Radar']=S.draft.radar;f2[side+'Score']=avgOf(S.draft.radar)}f2[side+'Comment']=S.draft.comment;
+    keepDraft();var side=mySide(),f2={};f2[side+'Radar']=S.draft.radar;f2[side+'Score']=avgOf(S.draft.radar);S.draft.radarTouched=true;f2[side+'Comment']=S.draft.comment;
     b.disabled=true;saveMovie(f2,'保存しました').then(function(){rerender()}).catch(fail);return;
   }
     if(a==='view'){var all=photosOf(S.detailId),ti=+b.getAttribute('data-i'),lst=[],start=0;all.forEach(function(p,k){var u=S.photoCache[p.fileId];if(!u)return;if(k===ti)start=lst.length;lst.push(u)});if(lst.length&&S.photoCache[(all[ti]||{}).fileId])openViewer(lst,start);return}
