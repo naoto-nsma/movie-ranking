@@ -132,7 +132,7 @@ var LS={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}
 var S={pass:'',token:LS.get('mr_token')||'',who:LS.get('mr_who')||'',settings:{childName:'寧維',birthday:''},movies:[],viewings:[],photos:[],
   view:'rank',detailId:null,tab:'kansou',reorder:false,photoCache:{},search:{q:'',results:null,busy:false,pick:null},
   draft:null,statsYear:null,wantForm:null,busy:false};
-LS.del('mr_pass');S.ready=!!(S.token&&S.who);S.photoDims={};S.carIdx=0;S.photoQueue=[];S.photoActive=0;S.rankMode='list';S.photoLoading={};S.prevView='rank';S.loadError=false;
+LS.del('mr_pass');S.ready=!!(S.token&&S.who);S.thumbs={};S.thumbQueue=[];S.thumbActive=0;S.thumbBusy={};S.photoDims={};S.carIdx=0;S.photoQueue=[];S.photoActive=0;S.rankMode='list';S.photoLoading={};S.prevView='rank';S.loadError=false;
 var app=document.getElementById('app');
 var picker=document.getElementById('filepick');
 
@@ -177,8 +177,30 @@ function rankOf(id){var r=ranked();for(var i=0;i<r.length;i++)if(r[i].id===id)re
 
 /* ---------- small renderers ---------- */
 var CAM='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>';
+function thumbFor(m){
+  var ph=photosOf(m.id)[0];if(!ph)return null;var id=ph.fileId;
+  if(S.thumbs[id])return S.thumbs[id];
+  var t=LS.get('mr_th_'+id);if(t&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(t)){S.thumbs[id]=t;return t}
+  if(S.thumbQueue.indexOf(id)<0&&!S.thumbBusy[id]){S.thumbQueue.push(id);setTimeout(pumpThumbs,0)}
+  return null;
+}
+function makeThumb(src){return new Promise(function(ok){var im=new Image();im.onload=function(){var W=180,r=W/im.naturalWidth,H=Math.round(im.naturalHeight*r),c=document.createElement('canvas');c.width=W;c.height=H;c.getContext('2d').drawImage(im,0,0,W,H);try{ok(c.toDataURL('image/jpeg',0.72))}catch(e){ok(null)}};im.onerror=function(){ok(null)};im.src=src})}
+function saveThumb(id,t){if(!t)return;S.thumbs[id]=t;LS.set('mr_th_'+id,t)}
+function pumpThumbs(){
+  while(S.thumbActive<2&&S.thumbQueue.length){
+    (function(id){
+      S.thumbActive++;S.thumbBusy[id]=true;
+      var have=S.photoCache[id];
+      (have?Promise.resolve(have):call('getPhoto',{fileId:id}).then(function(raw){var u=toObjUrl(raw);if(u)S.photoCache[id]=u;return u}))
+      .then(function(src){return src?makeThumb(src):null}).then(function(t){saveThumb(id,t);if(t)softRerender()})
+      .catch(function(){}).then(function(){S.thumbActive--;pumpThumbs()});
+    })(S.thumbQueue.shift());
+  }
+}
+function softRerender(){clearTimeout(S._srT);S._srT=setTimeout(function(){if(typing())return;if(S.view==='detail'){var car=document.getElementById('car');if(car)S.carIdx=Math.round(car.scrollLeft/Math.max(1,car.clientWidth))}rerender()},200)}
 function posterEl(m,w,h,label){
-  var img=m.poster?'<img src="'+url(m.poster)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">':'';
+  var th=m.poster?null:thumbFor(m);
+  var img=m.poster?'<img src="'+url(m.poster)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">':(th?'<img src="'+th+'" alt="">':'');
   return '<div class="poster" style="width:'+w+'px;height:'+h+'px">'+(label!==false&&w>=50?esc(m.title):'')+img+'</div>';
 }
 function meter(n){var s='<span class="meter" role="img" aria-label="10点中'+f1(n)+'">';for(var i=0;i<10;i++)s+='<i class="'+(n!=null&&i+1<=n?'f':'')+'"></i>';return s+'</span>'}
@@ -545,7 +567,7 @@ function resizeFile(file){
 picker.addEventListener('change',function(){
   var files=Array.prototype.slice.call(picker.files||[]);picker.value='';if(!files.length||!S.detailId)return;
   var mid=S.detailId,n=0;toast('写真を保存しています…');
-  files.reduce(function(p,f){return p.then(function(){return resizeFile(f).then(function(data){return call('uploadPhoto',{movieId:mid,data:data,by:whoLabel(S.who),caption:''}).then(function(row){S.photoCache[row.fileId]=toObjUrl(data)||data;S.photos.push(row);n++})})})},Promise.resolve())
+  files.reduce(function(p,f){return p.then(function(){return resizeFile(f).then(function(data){return call('uploadPhoto',{movieId:mid,data:data,by:whoLabel(S.who),caption:''}).then(function(row){S.photoCache[row.fileId]=toObjUrl(data)||data;S.photos.push(row);n++;return makeThumb(data).then(function(t){saveThumb(row.fileId,t)})})})})},Promise.resolve())
   .then(function(){toast(n+'枚保存しました');rerender()}).catch(fail);
 });
 function drawCard(best,y){
@@ -619,7 +641,7 @@ document.addEventListener('click',function(e){
     if(a==='view'){var all=photosOf(S.detailId),ti=+b.getAttribute('data-i'),lst=[],start=0;all.forEach(function(p,k){var u=S.photoCache[p.fileId];if(!u)return;if(k===ti)start=lst.length;lst.push(u)});if(lst.length&&S.photoCache[(all[ti]||{}).fileId])openViewer(lst,start);return}
   if(a==='viewPoster'){if(e.target.closest('button'))return;var mv=movie(S.detailId);if(mv&&mv.poster)openViewer([url(mv.poster).replace(/&amp;/g,'&')],0);return}
   if(a==='addPhoto'){picker.click();return}
-  if(a==='delPhoto'){if(!confirm('この写真を消しますか？'))return;S.photos=S.photos.filter(function(x){return x.id!==id});rerender();call('deletePhoto',{id:id}).catch(function(e){fail(e);load()});return}
+  if(a==='delPhoto'){if(!confirm('この写真を消しますか？'))return;var dp=S.photos.filter(function(x){return x.id===id})[0];if(dp){LS.del('mr_th_'+dp.fileId);delete S.thumbs[dp.fileId]}S.photos=S.photos.filter(function(x){return x.id!==id});rerender();call('deletePhoto',{id:id}).catch(function(e){fail(e);load()});return}
   if(a==='delMovie'){
     var mm=movie(S.detailId);if(!confirm('「'+mm.title+'」を消しますか？写真や記録も消えます。'))return;
     var did=S.detailId;S.movies=S.movies.filter(function(x){return x.id!==did});S.viewings=S.viewings.filter(function(x){return x.movieId!==did});S.photos=S.photos.filter(function(x){return x.movieId!==did});
