@@ -183,6 +183,7 @@ function ranked(){
 function rankOf(id){var r=ranked();for(var i=0;i<r.length;i++)if(r[i].id===id)return i+1;return null}
 
 /* ---------- small renderers ---------- */
+var TRASH='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"></path></svg>';
 var CAM='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>';
 function thumbFor(m){
   var ph=photosOf(m.id)[0];if(!ph)return null;var id=ph.fileId;
@@ -352,7 +353,8 @@ function vDetail(){
   var ph=photosOf(m.id),rk=m.status==='観た'?rankOf(m.id):null,vs=viewingsOf(m.id);
   var top;
   var back='<button class="overbtn" style="left:14px" data-act="back">‹ 戻る</button>';
-  var cam='<button class="overbtn icon" style="right:14px" data-act="addPhoto" aria-label="写真を追加">'+CAM+'</button>';
+  var cam='<button class="overbtn icon" style="right:14px" data-act="addPhoto" aria-label="写真を追加">'+CAM+'</button>'+
+    '<button class="overbtn icon" style="right:66px" data-act="delMovie" aria-label="この映画を削除">'+TRASH+'</button>';
   if(ph.length){
     var dm=S.photoDims[ph[0].fileId],hh=dm&&dm.h>dm.w*1.05?440:300;
     top='<div class="hero" style="height:'+hh+'px">'+back+cam+'<div class="carousel" id="car">'+ph.map(function(p,i){return '<button class="slide" data-act="view" data-i="'+i+'" aria-label="写真を大きく見る">'+slideImg(p)+'</button>'}).join('')+'</div><span class="counter" id="carc">'+esc(ph[0].caption||'写真')+'（1/'+ph.length+'）</span></div>';
@@ -361,7 +363,7 @@ function vDetail(){
       '<div style="position:absolute;left:0;right:0;top:30px;display:flex;justify-content:center"><div class="poster" style="width:250px;height:360px;box-shadow:0 10px 24px rgba(0,0,0,.35);background:transparent"><img style="object-fit:contain" src="'+url(m.poster)+'" alt="'+esc(m.title)+'のポスター" referrerpolicy="no-referrer"></div></div>'+
       '<button class="overbtn" style="top:auto;bottom:12px;left:50%;transform:translateX(-50%);white-space:nowrap" data-act="addPhoto">'+CAM+'映画館の写真を追加</button></div>';
   }else{
-    top='<div class="hero" style="background:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px">'+back+'<div class="serif" style="font-size:40px;font-weight:800;color:#c9a46a;padding:0 20px;text-align:center">'+esc(m.title)+'</div><button class="btn dash" data-act="addPhoto">'+CAM+'写真を追加する</button></div>';
+    top='<div class="hero" style="background:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px">'+back+'<button class="overbtn icon" style="right:14px" data-act="delMovie" aria-label="この映画を削除">'+TRASH+'</button>'+'<div class="serif" style="font-size:40px;font-weight:800;color:#c9a46a;padding:0 20px;text-align:center">'+esc(m.title)+'</div><button class="btn dash" data-act="addPhoto">'+CAM+'写真を追加する</button></div>';
   }
   var firstV=vs[0],age=firstV?ageAt(firstV.date):null;
   var h=top+'<div class="pad col" style="gap:12px">'+
@@ -715,7 +717,7 @@ document.addEventListener('click',function(e){
   if(a==='delMovie'){
     var mm=movie(S.detailId);if(!confirm('「'+mm.title+'」を消しますか？写真や記録も消えます。'))return;
     var did=S.detailId;S.movies=S.movies.filter(function(x){return x.id!==did});S.viewings=S.viewings.filter(function(x){return x.movieId!==did});S.photos=S.photos.filter(function(x){return x.movieId!==did});
-    S.view='rank';render();call('deleteMovie',{id:did}).then(function(){toast('消しました')}).catch(fail);return;
+    S.view=S.prevView&&S.prevView!=='detail'?S.prevView:'rank';render();call('deleteMovie',{id:did}).then(function(){toast('消しました')}).catch(function(e){fail(e);load()});return;
   }
   if(a==='year'){S.statsYear=v;rerender();return}
   if(a==='card'){
