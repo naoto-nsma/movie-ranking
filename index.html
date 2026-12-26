@@ -87,6 +87,7 @@ input[type=range]{width:100%;accent-color:var(--wine)}
 .modal{position:fixed;inset:0;background:rgba(20,15,10,.7);z-index:60;display:flex;align-items:center;justify-content:center;padding:20px}
 .modal .inner{background:#fff;border-radius:16px;padding:14px;max-width:440px;width:100%;max-height:90vh;overflow:auto}
 .sr{position:absolute;left:-9999px}
+.editbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--sub);vertical-align:middle;padding:0}
 .ptr{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 6px);transform:translate(-50%,-70px);z-index:80;background:#fff;border:1px solid var(--line);box-shadow:0 4px 12px rgba(0,0,0,.12);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:700;color:var(--wine);display:flex;align-items:center;gap:8px;transition:transform .15s;pointer-events:none}
 .ptr .arw{display:inline-block;transition:transform .15s}
 .ptr.ready .arw{transform:rotate(180deg)}
@@ -167,7 +168,11 @@ function call(action,payload){
 }
 function fail(e){S.busy=false;toast((e&&e.message)||'うまくいきませんでした');render()}
 function movie(id){for(var i=0;i<S.movies.length;i++)if(S.movies[i].id===id)return S.movies[i];return null}
-function viewingsOf(id){return S.viewings.filter(function(v){return v.movieId===id}).sort(function(a,b){return a.date<b.date?-1:1})}
+function dateKey(d){d=String(d||'');return !d?'9999-99-99':/^\d{4}$/.test(d)?d+'-99-99':d}
+function viewingsOf(id){return S.viewings.filter(function(v){return v.movieId===id}).sort(function(a,b){return dateKey(a.date)<dateKey(b.date)?-1:1})}
+function fmtDate(d){d=String(d||'');return !d?'日付不明':/^\d{4}$/.test(d)?d+'年ごろ':d.replace(/-/g,'/')}
+function vYear(d){var m=String(d||'').match(/^(\d{4})/);return m?m[1]:''}
+function ageLabel(d){d=String(d||'');if(/^\d{4}$/.test(d)){var b=S.settings.birthday;if(!b)return null;var by=+b.slice(0,4),bm=+b.slice(5,7);if(isNaN(by))return null;var a=+d-by-(bm>6?1:0);return a>=0?a+'歳ごろ':null}var x=ageAt(d);return x!=null?x+'歳':null}
 function photosOf(id){return S.photos.filter(function(p){return p.movieId===id}).sort(function(a,b){return a.created<b.created?-1:1})}
 function ageAt(date){var b=S.settings.birthday;if(!b||!date)return null;var B=b.split('-').map(Number),D=date.split('-').map(Number);if(B.length<3||D.length<3||B.some(isNaN)||D.some(isNaN))return null;var a=D[0]-B[0];if(D[1]<B[1]||(D[1]===B[1]&&D[2]<B[2]))a--;return a>=0?a:null}
 function replaceMovie(m){for(var i=0;i<S.movies.length;i++)if(S.movies[i].id===m.id){S.movies[i]=m;return}S.movies.push(m)}
@@ -183,6 +188,7 @@ function ranked(){
 function rankOf(id){var r=ranked();for(var i=0;i<r.length;i++)if(r[i].id===id)return i+1;return null}
 
 /* ---------- small renderers ---------- */
+var PEN='<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16z"></path></svg>';
 var TRASH='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"></path></svg>';
 var CAM='<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"></path><circle cx="12" cy="13" r="3.5"></circle></svg>';
 function thumbFor(m){
@@ -319,8 +325,12 @@ function theaterPicker(f){
   return h;
 }
 function viewingForm(act,id){
-  var f=S.wantForm||{};
-  return '<div class="col" style="margin-top:10px;gap:8px"><label class="lbl" for="vf-date">観た日</label><input id="vf-date" class="input" type="date" value="'+esc(f.date||today())+'">'+
+  var f=S.wantForm||{},md=f.dateMode||'day';
+  var dh='<div class="lbl">観た日</div><div class="row" style="flex-wrap:wrap;gap:6px">'+[['day','日付'],['year','年だけ'],['unknown','わからない']].map(function(x){return '<button class="chip '+(md===x[0]?'on':'')+'" data-act="vfMode" data-v="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div>';
+  if(md==='day')dh+='<input id="vf-date" class="input" type="date" aria-label="観た日" value="'+esc(f.date||today())+'">';
+  else if(md==='year')dh+='<input id="vf-year" class="input" inputmode="numeric" maxlength="4" aria-label="観た年" placeholder="例）2019" value="'+esc(f.year||'')+'"><p class="small muted" style="margin:-4px 0 0">だいたいの年でOKです。</p>';
+  else dh+='<p class="small muted" style="margin:0">「日付不明」として記録します。あとから直せます。</p>';
+  return '<div class="col" style="margin-top:10px;gap:8px">'+dh+
     '<div class="lbl">観た場所</div><div class="row" style="flex-wrap:wrap;gap:6px">'+PLACES.map(function(p){return '<button class="chip '+((f.place||'映画館')===p?'on':'')+'" data-act="vfPlace" data-v="'+p+'">'+p+'</button>'}).join('')+'</div>'+
     ((f.place||'映画館')==='映画館'?theaterPicker(f):'')+
     '<div class="row"><button class="btn ghost" style="flex:1" data-act="vfCancel">やめる</button><button class="btn" style="flex:2" data-act="'+act+'" data-id="'+(id||'')+'">保存する</button></div></div>';
@@ -365,12 +375,13 @@ function vDetail(){
   }else{
     top='<div class="hero" style="background:var(--soft);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px">'+back+'<button class="overbtn icon" style="right:14px" data-act="delMovie" aria-label="この映画を削除">'+TRASH+'</button>'+'<div class="serif" style="font-size:40px;font-weight:800;color:#c9a46a;padding:0 20px;text-align:center">'+esc(m.title)+'</div><button class="btn dash" data-act="addPhoto">'+CAM+'写真を追加する</button></div>';
   }
-  var firstV=vs[0],age=firstV?ageAt(firstV.date):null;
+  var firstV=vs.filter(function(v){return v.date})[0],age=firstV?ageLabel(firstV.date):null;
   var h=top+'<div class="pad col" style="gap:12px">'+
     '<div class="row" style="justify-content:space-between;align-items:flex-end;gap:8px"><div style="min-width:0">'+(rk?'<span class="small" style="color:var(--wine);font-weight:700">'+esc(name())+'の第'+rk+'位</span> <span class="tierchip" style="display:inline-flex;width:24px;height:24px;font-size:13px;vertical-align:middle;background:'+tierOf(m.sonScore).c+'" aria-label="'+tierOf(m.sonScore).t+'ランク">'+tierOf(m.sonScore).t+'</span>':m.status==='観たい'?'<span class="small" style="color:var(--gold);font-weight:700">観たいリスト</span>':'')+
-    '<h1 class="serif" style="font-size:24px">'+esc(m.title)+' <span class="small muted" style="font-weight:400">'+esc(m.year)+'</span></h1></div>'+
+    '<h1 class="serif" style="font-size:24px">'+esc(m.title)+' <span class="small muted" style="font-weight:400">'+esc(m.year)+'</span> <button class="editbtn" data-act="editTitle" aria-label="題名を直す">'+PEN+'</button></h1></div>'+
     '<div style="text-align:right;flex-shrink:0" class="small">'+esc(name())+' '+(m.sonScore!=null?'<b style="font-size:26px;color:var(--wine)">'+f1(m.sonScore)+'</b>/10':'<b style="color:var(--wine)">未採点</b>')+'<br>'+papaLine(m)+'</div></div>'+
-    (age!=null?'<div class="small" style="color:var(--gold);font-weight:700">'+esc(name())+'が'+age+'歳のときに観た映画</div>':'')+
+    (S.editTitle===m.id?'<div class="card col" style="padding:12px;gap:8px"><label class="lbl" for="et-t">題名</label><input id="et-t" class="input" value="'+esc(S.editVals?S.editVals.t:m.title)+'"><label class="lbl" for="et-y">公開年</label><input id="et-y" class="input" inputmode="numeric" maxlength="4" value="'+esc(S.editVals?S.editVals.y:m.year)+'"><div class="row"><button class="btn ghost" style="flex:1" data-act="editCancel">やめる</button><button class="btn" style="flex:2" data-act="editSave">保存する</button></div></div>':'')+
+    (age!=null?'<div class="small" style="color:var(--gold);font-weight:700">'+esc(name())+'が'+esc(age)+'のときに観た映画</div>':'')+
     '<div class="tabs">'+[['kansou','点数・感想'],['photos','写真 '+ph.length],['log','記録']].map(function(t){return '<button class="'+(S.tab===t[0]?'on':'')+'" data-act="tab" data-v="'+t[0]+'">'+t[1]+'</button>'}).join('')+'</div>';
   if(S.tab==='kansou')h+=tabKansou(m);
   else if(S.tab==='photos')h+=tabPhotos(m,ph);
@@ -447,17 +458,20 @@ function tabLog(m,vs){
   if(m.status==='観たい')h+='<div class="card pad col"><b>まだ観ていません</b>'+(S.wantForm&&S.wantForm.id===m.id?viewingForm('wantSave',m.id):'<button class="btn" data-act="wantOpen" data-id="'+m.id+'">観た！（ランキングへ）</button>')+'</div>';
   h+='<b class="serif" style="font-size:15px">観た日の記録</b>';
   if(!vs.length)h+='<p class="small muted" style="margin:0">まだ記録がありません。</p>';
-  vs.forEach(function(v){var a=ageAt(v.date);h+='<div class="card row" style="padding:10px 12px;justify-content:space-between"><div><b style="font-size:14px">'+esc(v.date.replace(/-/g,'/'))+'</b> <span class="small muted">'+esc(v.place)+(v.theater?'・'+esc(v.theater):'')+'</span>'+(a!=null?'<div class="small" style="color:var(--gold)">'+esc(name())+' '+a+'歳</div>':'')+'</div><button class="chip" data-act="delView" data-id="'+v.id+'" aria-label="この記録を消す">消す</button></div>'});
+  vs.forEach(function(v){var a=ageLabel(v.date);var editing=S.wantForm&&S.wantForm.editId===v.id;
+    h+='<div class="card" style="padding:10px 12px"><div class="row" style="justify-content:space-between"><div><b style="font-size:14px">'+esc(fmtDate(v.date))+'</b> <span class="small muted">'+esc(v.place)+(v.theater?'・'+esc(v.theater):'')+'</span>'+(a!=null?'<div class="small" style="color:var(--gold)">'+esc(name())+' '+esc(a)+'</div>':'')+'</div>'+
+      (editing?'':'<div class="row" style="gap:6px"><button class="chip" data-act="viewEdit" data-id="'+v.id+'" aria-label="この記録を直す">直す</button><button class="chip" data-act="delView" data-id="'+v.id+'" aria-label="この記録を消す">消す</button></div>')+'</div>'+
+      (editing?viewingForm('viewUpdate',m.id):'')+'</div>'});
   if(m.status==='観た'){
-    if(S.wantForm&&S.wantForm.id===m.id)h+=viewingForm('viewSave',m.id);
-    else h+='<button class="btn dash" data-act="viewOpen" data-id="'+m.id+'">＋ もう一度観た</button>';
+    if(S.wantForm&&S.wantForm.id===m.id&&!S.wantForm.editId)h+=viewingForm('viewSave',m.id);
+    else if(!(S.wantForm&&S.wantForm.editId))h+='<button class="btn dash" data-act="viewOpen" data-id="'+m.id+'">＋ もう一度観た</button>';
   }
   if(m.summary)h+='<b class="serif" style="font-size:15px">あらすじ</b><p class="small muted" style="margin:0;line-height:1.7">'+esc(m.summary)+'</p>'+(m.wiki?'<a class="small" style="color:var(--wine)" href="'+url(m.wiki)+'" target="_blank" rel="noopener">Wikipediaで見る</a>':'');
   h+='<button class="btn ghost" style="margin-top:16px;border-color:#c9b9a4;color:#8a6a5a" data-act="delMovie">この映画を消す</button>';
   return h;
 }
 
-function inYear(m,y){return viewingsOf(m.id).some(function(v){return v.date.slice(0,4)===String(y)})}
+function inYear(m,y){return viewingsOf(m.id).some(function(v){return vYear(v.date)===String(y)})}
 function agreement(list){
   var both=list.filter(function(m){return m.sonScore!=null&&m.papaScore!=null});
   if(!both.length)return null;
@@ -470,11 +484,11 @@ function avgRadar(list,key){
   return AXES.map(function(_,i){return xs.reduce(function(s,r){return s+r[i]},0)/xs.length});
 }
 function vStats(){
-  var years={};S.viewings.forEach(function(v){years[v.date.slice(0,4)]=1});years[String(new Date().getFullYear())]=1;
+  var years={};S.viewings.forEach(function(v){var yy=vYear(v.date);if(yy)years[yy]=1});years[String(new Date().getFullYear())]=1;
   var ys=Object.keys(years).sort().reverse();if(!S.statsYear||!years[S.statsYear])S.statsYear=ys[0];
   var y=S.statsYear,seen=S.movies.filter(function(m){return m.status==='観た'});
   var yl=seen.filter(function(m){return inYear(m,y)});
-  var vy=S.viewings.filter(function(v){return v.date.slice(0,4)===y});
+  var vy=S.viewings.filter(function(v){return vYear(v.date)===y});
   var byPlace={};PLACES.forEach(function(p){byPlace[p]=0});vy.forEach(function(v){byPlace[v.place]=(byPlace[v.place]||0)+1});
   var th={};vy.forEach(function(v){if(v.theater)th[v.theater]=(th[v.theater]||0)+1});
   var tht=Object.keys(th).sort(function(a,b){return th[b]-th[a]}).slice(0,3);
@@ -553,8 +567,9 @@ function pumpPhotos(){
     })(S.photoQueue.shift());
   }
 }
-function keepDraft(){var cm=document.getElementById('cm');if(cm&&S.draft)S.draft.comment=cm.value}
-function keepVF(){var f=S.wantForm;if(!f)return;var d=document.getElementById('vf-date'),t=document.getElementById('vf-th'),sel=document.getElementById('vf-sel');if(d)f.date=d.value;
+function keepDraft(){var et=document.getElementById('et-t'),ey=document.getElementById('et-y');if(et)S.editVals={t:et.value,y:ey?ey.value:''};var cm=document.getElementById('cm');if(cm&&S.draft)S.draft.comment=cm.value}
+function vfDate(f){f=f||{};var md=f.dateMode||'day';return md==='unknown'?'':md==='year'?(/^\d{4}$/.test(f.year||'')?f.year:''):(f.date||today())}
+function keepVF(){var f=S.wantForm;if(!f)return;var yy=document.getElementById('vf-year');if(yy)f.year=yy.value.trim();var d=document.getElementById('vf-date'),t=document.getElementById('vf-th'),sel=document.getElementById('vf-sel');if(d)f.date=d.value;
   if(sel){if(sel.value==='__other'){f.theaterOther=true;f.theater=t?t.value:(THEATERS.indexOf(f.theater)>=0?'':f.theater||'')}else{f.theaterOther=false;f.theater=sel.value}}else if(t)f.theater=t.value}
 
 /* ---------- actions ---------- */
@@ -628,7 +643,7 @@ function load(){
 function saveMovie(fields,msg){
   return call('updateMovie',{id:S.detailId,fields:fields}).then(function(m){replaceMovie(m);if(msg)toast(msg);return m});
 }
-function openDetail(id){S.carIdx=0;if(S.view!=='detail')S.prevView=S.view==='add'?'rank':S.view;S.reorder=false;S.detailId=id;S.view='detail';S.tab='kansou';S.draft=null;S.wantForm=null;render()}
+function openDetail(id){S.editTitle=null;S.carIdx=0;if(S.view!=='detail')S.prevView=S.view==='add'?'rank':S.view;S.reorder=false;S.detailId=id;S.view='detail';S.tab='kansou';S.draft=null;S.wantForm=null;render()}
 function resizeFile(file){
   return new Promise(function(res,rej){
     var fr=new FileReader();
@@ -689,17 +704,23 @@ document.addEventListener('click',function(e){
   if(a==='pickStatus'){keepVF();S.search.status=v;rerender();return}
   if(a==='vfPlace'){keepVF();S.wantForm.place=v;rerender();return}
   if(a==='vfCancel'){if(S.view==='add'&&S.search.pick){S.search.pick=null;S.wantForm=null}else S.wantForm=null;rerender();return}
+  if(a==='vfMode'){keepVF();S.wantForm=S.wantForm||{};S.wantForm.dateMode=v;if(v==='year'&&!S.wantForm.year)S.wantForm.year=String(new Date().getFullYear());rerender();return}
+  if((a==='addSave'||a==='wantSave'||a==='viewSave'||a==='viewUpdate')&&S.wantForm){keepVF();if(S.wantForm.dateMode==='year'&&(!/^\d{4}$/.test(S.wantForm.year||'')||+S.wantForm.year<1900||+S.wantForm.year>new Date().getFullYear())){toast('年は1900〜'+new Date().getFullYear()+'の4けたで入れてください');return}}
   if(a==='addSave'){
     keepVF();if(S.busy)return;S.busy=true;var p=S.search.pick,f=S.wantForm||{};
-    call('addMovie',{status:S.search.status,title:p.title,year:p.year,poster:p.poster,summary:p.summary,wiki:p.wiki,viewing:{date:f.date,place:f.place||'映画館',theater:f.theater}})
+    call('addMovie',{status:S.search.status,title:p.title,year:p.year,poster:p.poster,summary:p.summary,wiki:p.wiki,viewing:{date:vfDate(f),place:f.place||'映画館',theater:f.theater}})
     .then(function(r){S.busy=false;S.movies.push(r.movie);if(r.viewing)S.viewings.push(r.viewing);toast(r.movie.status==='観た'?'記録しました。点数をつけよう':'観たいリストに入れました');if(r.movie.status==='観た')openDetail(r.movie.id);else{S.view='want';render()}}).catch(fail);return;
   }
   if(a==='wantOpen'||a==='viewOpen'){S.wantForm={id:id,date:today(),place:'映画館',theater:''};rerender();return}
   if(a==='wantSave'||a==='viewSave'){
     keepVF();if(S.busy)return;S.busy=true;var wf=S.wantForm;
-    (a==='wantSave'?call('markWatched',{movieId:id,date:wf.date,place:wf.place||'映画館',theater:wf.theater}).then(function(r){S.viewings.push(r.viewing);replaceMovie(r.movie)})
-      :call('addViewing',{movieId:id,date:wf.date,place:wf.place||'映画館',theater:wf.theater}).then(function(vv){S.viewings.push(vv)})).then(function(){S.busy=false;S.wantForm=null;toast(a==='wantSave'?'ランキングに入りました。点数をつけよう':'記録しました');if(a==='wantSave'){openDetail(id)}else rerender()}).catch(fail);return;
+    (a==='wantSave'?call('markWatched',{movieId:id,date:vfDate(wf),place:wf.place||'映画館',theater:wf.theater}).then(function(r){S.viewings.push(r.viewing);replaceMovie(r.movie)})
+      :call('addViewing',{movieId:id,date:vfDate(wf),place:wf.place||'映画館',theater:wf.theater}).then(function(vv){S.viewings.push(vv)})).then(function(){S.busy=false;S.wantForm=null;toast(a==='wantSave'?'ランキングに入りました。点数をつけよう':'記録しました');if(a==='wantSave'){openDetail(id)}else rerender()}).catch(fail);return;
   }
+  if(a==='viewEdit'){var ve=S.viewings.filter(function(x){return x.id===id})[0];if(!ve)return;var dd=String(ve.date||''),sm=dd.match(/^(\d{4})[\/.](\d{1,2})[\/.](\d{1,2})/);if(sm)dd=sm[1]+'-'+('0'+sm[2]).slice(-2)+'-'+('0'+sm[3]).slice(-2);else if(dd&&!/^\d{4}(-\d{2}-\d{2})?$/.test(dd))dd='';
+    S.wantForm={id:S.detailId,editId:id,dateMode:!dd?'unknown':/^\d{4}$/.test(dd)?'year':'day',date:/^\d{4}-\d{2}-\d{2}$/.test(dd)?dd:today(),year:/^\d{4}$/.test(dd)?dd:'',place:ve.place||'映画館',theater:ve.theater||'',theaterOther:!!(ve.theater&&THEATERS.indexOf(ve.theater)<0)};rerender();return}
+  if(a==='viewUpdate'){var uf=S.wantForm;if(S.busy||!uf)return;S.busy=true;
+    call('updateViewing',{id:uf.editId,date:vfDate(uf),place:uf.place||'映画館',theater:uf.theater}).then(function(nv){S.busy=false;S.viewings=S.viewings.map(function(x){return x.id===nv.id?nv:x});S.wantForm=null;toast('直しました');rerender()}).catch(fail);return}
   if(a==='delView'){if(!confirm('この記録を消しますか？'))return;S.viewings=S.viewings.filter(function(x){return x.id!==id});rerender();call('deleteViewing',{id:id}).catch(function(e){fail(e);load()});return}
   if(a==='tag'){
     var m=movie(S.detailId),tags=(m.tags||[]).slice(),k=tags.indexOf(v);if(k>=0)tags.splice(k,1);else tags.push(v);m.tags=tags;keepDraft();rerender();
@@ -712,6 +733,10 @@ document.addEventListener('click',function(e){
   }
     if(a==='view'){var all=photosOf(S.detailId),ti=+b.getAttribute('data-i'),lst=[],start=0;all.forEach(function(p,k){var u=S.photoCache[p.fileId];if(!u)return;if(k===ti)start=lst.length;lst.push(u)});if(lst.length&&S.photoCache[(all[ti]||{}).fileId])openViewer(lst,start);return}
   if(a==='viewPoster'){if(e.target.closest('button'))return;var mv=movie(S.detailId);if(mv&&mv.poster)openViewer([url(mv.poster).replace(/&amp;/g,'&')],0);return}
+  if(a==='editTitle'){keepDraft();S.editVals=null;S.editTitle=S.detailId;rerender();var et=document.getElementById('et-t');if(et)et.focus();return}
+  if(a==='editCancel'){S.editTitle=null;S.editVals=null;rerender();return}
+  if(a==='editSave'){var nt=document.getElementById('et-t').value.trim(),ny=document.getElementById('et-y').value.trim();if(!nt){toast('題名を入れてください');return}if(ny&&!/^\d{4}$/.test(ny)){toast('公開年は4けたの数字で入れてください');return}
+    b.disabled=true;keepDraft();saveMovie({title:nt,year:ny},'題名を直しました').then(function(){S.editTitle=null;S.editVals=null;rerender()}).catch(fail);return}
   if(a==='addPhoto'){picker.click();return}
   if(a==='delPhoto'){if(!confirm('この写真を消しますか？'))return;var dp=S.photos.filter(function(x){return x.id===id})[0];if(dp){LS.del('mr_th_'+dp.fileId);delete S.thumbs[dp.fileId]}S.photos=S.photos.filter(function(x){return x.id!==id});rerender();call('deletePhoto',{id:id}).catch(function(e){fail(e);load()});return}
   if(a==='delMovie'){

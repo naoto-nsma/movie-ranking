@@ -141,6 +141,8 @@ var ACTIONS = {
       MOVIE_EDITABLE.forEach(function (k) {
         if (p.fields && Object.prototype.hasOwnProperty.call(p.fields, k)) f[k] = normField_(k, p.fields[k]);
       });
+      if (Object.prototype.hasOwnProperty.call(f, 'title') && !f.title) delete f.title;
+      if (Object.prototype.hasOwnProperty.call(f, 'year') && f.year && !/^\d{4}$/.test(f.year)) delete f.year;
       f.updated = stamp_();
       var m = updateRow_('movies', p.id, f);
       if (!m) throw new Error('映画が見つかりません');
@@ -169,6 +171,15 @@ var ACTIONS = {
       var v = addViewingRow_(p.movieId, p);
       var m = updateRow_('movies', p.movieId, { status: '観た', updated: stamp_() });
       return { viewing: v, movie: fixMovie_(m) };
+    });
+  },
+
+  updateViewing: function (p) {
+    return withLock_(function () {
+      var place = ['映画館', '家', '配信', 'その他'].indexOf(p.place) >= 0 ? p.place : 'その他';
+      var v = updateRow_('viewings', p.id, { date: normDate_(p.date), place: place, theater: place === '映画館' ? clip_(p.theater, 60) : '' });
+      if (!v) throw new Error('記録が見つかりません');
+      return v;
     });
   },
 
@@ -325,11 +336,18 @@ function deleteRow_(k, id) {
 
 function addViewingRow_(movieId, p) {
   if (findRow_('movies', movieId) < 0) throw new Error('映画が見つかりません');
-  var date = /^\d{4}-\d{2}-\d{2}$/.test(p.date || '') ? p.date : Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
+  var date = normDate_(p.date);
   var place = ['映画館', '家', '配信', 'その他'].indexOf(p.place) >= 0 ? p.place : 'その他';
   var v = { id: newId_(), movieId: String(movieId), date: date, place: place, theater: place === '映画館' ? clip_(p.theater, 60) : '', memo: clip_(p.memo, 200), created: stamp_() };
   appendRow_('viewings', v);
   return v;
+}
+
+function normDate_(d) {
+  if (d === '') return '';
+  d = String(d === undefined || d === null ? '' : d);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d) || /^\d{4}$/.test(d)) return d;
+  return Utilities.formatDate(new Date(), 'Asia/Tokyo', 'yyyy-MM-dd');
 }
 
 function normField_(k, v) {
